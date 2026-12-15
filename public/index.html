@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Медиа- и файловый шлюз</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    section { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; }
+    video, audio { width: 100%; margin-top: 1rem; }
+    label { display: block; margin: .3rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Медиа- и файловый шлюз</h1>
+
+  <section>
+    <h2>Плеер</h2>
+    <select id="media-select"></select>
+    <button id="play-btn" type="button">Воспроизвести</button>
+    <p id="media-empty" hidden>В папке media/ нет файлов</p>
+    <div id="player"></div>
+  </section>
+
+  <section>
+    <h2>Архиватор</h2>
+    <form method="GET" action="/api/archive" id="archive-form">
+      <div id="files-list"></div>
+      <p id="files-empty" hidden>В папке files/ нет файлов</p>
+      <button type="submit">Скачать ZIP</button>
+    </form>
+  </section>
+
+  <script>
+    function formatSize(bytes) {
+      if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' МБ';
+      return (bytes / 1024).toFixed(1) + ' КБ';
+    }
+
+    const VIDEO_EXT = ['.mp4', '.webm', '.ogv'];
+    const select = document.getElementById('media-select');
+    const player = document.getElementById('player');
+
+    async function loadMedia() {
+      const media = await (await fetch('/api/media')).json();
+      if (media.length === 0) {
+        document.getElementById('media-empty').hidden = false;
+        return;
+      }
+      for (const m of media) {
+        const opt = document.createElement('option');
+        opt.value = m.name;
+        opt.textContent = `${m.name} (${formatSize(m.size)})`;
+        select.appendChild(opt);
+      }
+    }
+
+    document.getElementById('play-btn').addEventListener('click', () => {
+      const name = select.value;
+      if (!name) return;
+      const isVideo = VIDEO_EXT.some((ext) => name.toLowerCase().endsWith(ext));
+      const el = document.createElement(isVideo ? 'video' : 'audio');
+      el.controls = true;
+      el.autoplay = true;
+      el.src = '/api/stream/' + encodeURIComponent(name);
+      player.replaceChildren(el);
+    });
+
+    async function loadFiles() {
+      const files = await (await fetch('/api/files')).json();
+      const box = document.getElementById('files-list');
+      if (files.length === 0) {
+        document.getElementById('files-empty').hidden = false;
+        return;
+      }
+      for (const f of files) {
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.name = 'files';
+        cb.value = f.name;
+        label.append(cb, ` ${f.name} (${formatSize(f.size)})`);
+        box.appendChild(label);
+      }
+    }
+
+    loadMedia();
+    loadFiles();
+  </script>
+</body>
+</html>
